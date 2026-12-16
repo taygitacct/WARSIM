@@ -4,6 +4,12 @@ Notable changes for War Sim Bettor are recorded here.
 
 ## Unreleased
 
+## 0.1.6 - 2026-12-16
+
+### Fixed
+
+- Generate the next battle and reset scouting intel when continuing from the battle-results popup, preventing the ended battle from restarting.
+
 ## 0.1.5 - 2026-12-15
 
 ### Added

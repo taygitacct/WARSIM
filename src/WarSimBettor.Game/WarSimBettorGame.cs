@@ -241,9 +241,7 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
         {
             if (clicked && BattleResultsButtonBounds().Contains(mousePosition))
             {
-                _showBattleResults = false;
-                _screenMode = ScreenMode.PreBattle;
-                _betMessage = null;
+                BeginNextBattle();
             }
 
             _previousLeftButtonDown = mouse.LeftButton == ButtonState.Pressed;
