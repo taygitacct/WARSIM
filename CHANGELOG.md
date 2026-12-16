@@ -4,6 +4,18 @@ Notable changes for War Sim Bettor are recorded here.
 
 ## Unreleased
 
+## 0.1.5 - 2026-12-15
+
+### Added
+
+- Show a click-through battle-results popup with the winner, wager outcome, payout, net result, and bankroll before returning to the main menu.
+
+## 0.1.4 - 2026-12-15
+
+### Added
+
+- Add an in-battle speed slider from 100% to 500%, positioned below the narrower battle analytics panel.
+
 ## 0.1.3 - 2026-12-15
 
 ### Added

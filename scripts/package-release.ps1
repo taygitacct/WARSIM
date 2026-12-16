@@ -1,12 +1,12 @@
 [CmdletBinding()]
 param(
-    [string]$Version = "0.1.3"
+    [string]$Version = "0.1.5"
 )
 
 $ErrorActionPreference = "Stop"
 
 if ($Version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') {
-    throw "Version must be a semantic version such as 0.1.3 or 0.1.3-rc.1."
+    throw "Version must be a semantic version such as 0.1.5 or 0.1.5-rc.1."
 }
 
 $repositoryRoot = Split-Path -Parent $PSScriptRoot

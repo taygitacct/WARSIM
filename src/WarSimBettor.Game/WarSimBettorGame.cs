@@ -19,6 +19,8 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
 {
     private const int VirtualWidth = 1920;
     private const int VirtualHeight = 1080;
+    private const float MinimumBattleSpeed = 1;
+    private const float MaximumBattleSpeed = 5;
     private readonly GraphicsDeviceManager _graphics;
     private SpriteBatch? _spriteBatch;
     private Texture2D? _pixel;
@@ -77,6 +79,13 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
     private SaveManager? _saveManager;
     private List<MatchRecord> _matchHistory = [];
     private bool _battleSettled;
+    private bool _showBattleResults;
+    private string? _battleResultsWinner;
+    private string? _battleResultsWagerOutcome;
+    private int _battleResultsPayout;
+    private int _battleResultsNet;
+    private float _battleSpeedMultiplier = 1;
+    private bool _isDraggingBattleSpeedSlider;
     private BetSide _selectedSide = BetSide.Allied;
     private int _selectedStake = 100;
     private KeyboardState _previousKeyboard;
@@ -228,6 +237,21 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
         var elapsedSeconds = (float)gameTime.ElapsedGameTime.TotalSeconds;
         UpdateWheelAnimations(elapsedSeconds);
         _warScore?.Update(elapsedSeconds, CalculateBattleMusicIntensity());
+        if (_showBattleResults)
+        {
+            if (clicked && BattleResultsButtonBounds().Contains(mousePosition))
+            {
+                _showBattleResults = false;
+                _screenMode = ScreenMode.PreBattle;
+                _betMessage = null;
+            }
+
+            _previousLeftButtonDown = mouse.LeftButton == ButtonState.Pressed;
+            _previousKeyboard = keyboard;
+            base.Update(gameTime);
+            return;
+        }
+
         if (_screenMode == ScreenMode.PreBattle)
         {
             UpdatePreBattleInput(
@@ -275,6 +299,13 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
             return;
         }
 
+        var battleSpeedSliderCaptured = _screenMode == ScreenMode.Battle &&
+            _battle?.Status == BattleStatus.Running &&
+            UpdateBattleSpeedSlider(
+                mousePosition,
+                mouse.LeftButton == ButtonState.Pressed,
+                clicked);
+
         UpdateInterventionInput(mousePosition, keyboard);
         if (_actionMessageRemaining > 0)
         {
@@ -283,11 +314,14 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
                 _actionMessageRemaining - (float)gameTime.ElapsedGameTime.TotalSeconds);
         }
 
-        _camera.Update(
-            gameTime,
-            VirtualWidth,
-            VirtualHeight,
-            mousePosition);
+        if (!battleSpeedSliderCaptured)
+        {
+            _camera.Update(
+                gameTime,
+                VirtualWidth,
+                VirtualHeight,
+                mousePosition);
+        }
 
         if (mouse.ScrollWheelValue != _lastScrollValue)
         {
@@ -298,7 +332,10 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
             _lastScrollValue = mouse.ScrollWheelValue;
         }
 
-        if (clicked && _map is not null && MinimapBounds().Contains(mousePosition))
+        if (!battleSpeedSliderCaptured &&
+            clicked &&
+            _map is not null &&
+            MinimapBounds().Contains(mousePosition))
         {
             var minimap = MinimapBounds();
             var mapX = (mousePosition.X - minimap.X) / (float)minimap.Width * _map.Width * TileSize;
@@ -311,7 +348,7 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
                 VirtualHeight);
         }
 
-        if (_liveWagerRemaining > 0 && clicked)
+        if (!battleSpeedSliderCaptured && _liveWagerRemaining > 0 && clicked)
         {
             UpdateLiveWagerInput(mousePosition);
         }
@@ -336,7 +373,7 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
 
             const float fixedStep = 1.0f / 60.0f;
             _fixedAccumulator += actualDelta;
-            var battleSpeed = _liveWagerRemaining > 0 ? 0.25f : 1.0f;
+            var battleSpeed = _battleSpeedMultiplier * (_liveWagerRemaining > 0 ? 0.25f : 1.0f);
             var stepCount = 0;
             while (_fixedAccumulator >= fixedStep && stepCount < 5)
             {
@@ -727,6 +764,10 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
         if (_battle is not null)
         {
             DrawBattleAnalytics(_battle.GetAnalyticsSnapshot());
+            if (_screenMode == ScreenMode.Battle && _battle.Status == BattleStatus.Running)
+            {
+                DrawBattleSpeedControl();
+            }
             DrawFocusedBaseHealth();
             DrawWarRoomSidebar();
         }
@@ -786,6 +827,10 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
         }
         DrawBattleNewsTicker();
         DrawCrtOverlay();
+        if (_showBattleResults)
+        {
+            DrawBattleResultsPopup();
+        }
         base.Draw(gameTime);
     }
 
@@ -1492,9 +1537,21 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
         var winningSide = _battle.Status == BattleStatus.AlliedVictory
             ? BetSide.Allied
             : BetSide.Pact;
+        var totalWagered = _bettingEngine.Bets.Sum(bet => bet.Stake);
         var payout = _bettingEngine.Settle(winningSide);
         var winner = winningSide == BetSide.Allied ? _alliedCountry : _pactCountry;
         var loser = winningSide == BetSide.Allied ? _pactCountry : _alliedCountry;
+        _battleResultsWinner = winner.Name;
+        _battleResultsPayout = payout;
+        _battleResultsNet = payout - totalWagered;
+        _battleResultsWagerOutcome = totalWagered == 0
+            ? "NO WAGER PLACED"
+            : _battleResultsNet > 0
+                ? "WAGER WON"
+                : _battleResultsNet < 0
+                    ? "WAGER LOST"
+                    : "WAGER BREAK EVEN";
+        _showBattleResults = true;
         var upset = winner.CurrentPower < loser.CurrentPower;
         winner.Wins++;
         winner.CurrentPower = Math.Min(1300, winner.CurrentPower + 10);
@@ -1518,7 +1575,6 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
         SaveCurrentState();
         _betMessage =
             $"{winner.Name.ToUpperInvariant()} VICTORY - PAYOUT {payout} CREDITS - BANKROLL {_player.Credits}";
-        _screenMode = ScreenMode.Intermission;
     }
 
     private void SaveCurrentState()
@@ -1578,6 +1634,11 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
         _interventionSystem = new InterventionSystem(_player);
         _screenMode = ScreenMode.PreBattle;
         _battleSettled = false;
+        _showBattleResults = false;
+        _battleResultsWinner = null;
+        _battleResultsWagerOutcome = null;
+        _battleResultsPayout = 0;
+        _battleResultsNet = 0;
         _interventionUsesRemaining = 3;
         _backedFaction = Faction.Allied;
         _intelUsed = false;
@@ -2268,7 +2329,7 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
 
         var minutes = (int)(stats.DurationSeconds / 60);
         var seconds = (int)stats.DurationSeconds % 60;
-        var panel = new Rectangle(12, 12, 460, 258);
+        var panel = new Rectangle(12, 12, 340, 258);
         var lines = new[]
         {
             $"BATTLE {minutes:00}:{seconds:00}",
@@ -2325,6 +2386,193 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
                 new Color(163, 183, 188));
         }
         _spriteBatch.End();
+    }
+
+    private void DrawBattleSpeedControl()
+    {
+        if (_spriteBatch is null || _pixel is null)
+        {
+            return;
+        }
+
+        var panel = BattleSpeedPanelBounds();
+        var trackX = panel.X + 20;
+        var trackY = panel.Y + 50;
+        var trackWidth = panel.Width - 40;
+        var progress = (_battleSpeedMultiplier - MinimumBattleSpeed) /
+            (MaximumBattleSpeed - MinimumBattleSpeed);
+        var knobCenterX = trackX + (int)(trackWidth * progress);
+
+        _spriteBatch.Begin(
+            SpriteSortMode.Deferred,
+            BlendState.AlphaBlend,
+            SamplerState.PointClamp,
+            DepthStencilState.None,
+            RasterizerState.CullNone);
+        _spriteBatch.Draw(_pixel, panel, new Color(16, 20, 23, 235));
+        DrawBorder(panel, GetWarRoomAccentColor(), 2);
+        BitmapFont.Draw(
+            _spriteBatch,
+            _pixel,
+            "BATTLE SPEED",
+            panel.X + 12,
+            panel.Y + 9,
+            2,
+            new Color(223, 229, 228));
+        var percentage = $"{(int)MathF.Round(_battleSpeedMultiplier * 100)}%";
+        BitmapFont.Draw(
+            _spriteBatch,
+            _pixel,
+            percentage,
+            panel.Right - 12 - percentage.Length * 8,
+            panel.Y + 9,
+            2,
+            GetWarRoomAccentColor());
+        _spriteBatch.Draw(
+            _pixel,
+            new Rectangle(trackX, trackY, trackWidth, 8),
+            new Color(64, 74, 77));
+        _spriteBatch.Draw(
+            _pixel,
+            new Rectangle(trackX, trackY, (int)(trackWidth * progress), 8),
+            GetWarRoomAccentColor());
+        _spriteBatch.Draw(
+            _pixel,
+            new Rectangle(knobCenterX - 7, trackY - 5, 14, 18),
+            new Color(240, 218, 164));
+        BitmapFont.Draw(
+            _spriteBatch,
+            _pixel,
+            "1X",
+            panel.X + 12,
+            panel.Y + 68,
+            2,
+            new Color(163, 183, 188));
+        BitmapFont.Draw(
+            _spriteBatch,
+            _pixel,
+            "5X",
+            panel.Right - 12 - 16,
+            panel.Y + 68,
+            2,
+            new Color(163, 183, 188));
+        _spriteBatch.End();
+    }
+
+    private void DrawBattleResultsPopup()
+    {
+        if (_spriteBatch is null || _pixel is null ||
+            _battleResultsWinner is null || _battleResultsWagerOutcome is null)
+        {
+            return;
+        }
+
+        var centerX = VirtualWidth / 2;
+        var panel = new Rectangle(centerX - 450, 265, 900, 550);
+        var resultColor = _battleResultsNet > 0
+            ? new Color(142, 204, 157)
+            : _battleResultsNet < 0
+                ? new Color(224, 126, 111)
+                : new Color(240, 198, 102);
+        var netLine = _battleResultsNet > 0
+            ? $"NET GAIN: +{_battleResultsNet} CREDITS"
+            : _battleResultsNet < 0
+                ? $"NET LOSS: {Math.Abs(_battleResultsNet)} CREDITS"
+                : "NET RESULT: 0 CREDITS";
+
+        _spriteBatch.Begin(
+            SpriteSortMode.Deferred,
+            BlendState.AlphaBlend,
+            SamplerState.PointClamp,
+            DepthStencilState.None,
+            RasterizerState.CullNone);
+        _spriteBatch.Draw(
+            _pixel,
+            new Rectangle(0, 0, VirtualWidth, VirtualHeight),
+            new Color(0, 0, 0, 210));
+        _spriteBatch.Draw(_pixel, panel, new Color(22, 29, 34));
+        DrawBorder(panel, GetWarRoomAccentColor(), 4);
+        DrawCenteredText("BATTLE RESULTS", centerX, panel.Y + 35, 6, GetWarRoomAccentColor());
+        DrawCenteredText(
+            $"{_battleResultsWinner.ToUpperInvariant()} WINS",
+            centerX,
+            panel.Y + 120,
+            4,
+            Color.White);
+        DrawCenteredText(
+            _battleResultsWagerOutcome,
+            centerX,
+            panel.Y + 205,
+            4,
+            resultColor);
+        DrawCenteredText(
+            $"PAYOUT: {_battleResultsPayout} CREDITS",
+            centerX,
+            panel.Y + 270,
+            3,
+            new Color(223, 229, 228));
+        DrawCenteredText(netLine, centerX, panel.Y + 315, 3, resultColor);
+        DrawCenteredText(
+            $"BANKROLL: {_player?.Credits ?? 0} CREDITS",
+            centerX,
+            panel.Y + 360,
+            3,
+            new Color(240, 198, 102));
+        DrawMenuButton(
+            BattleResultsButtonBounds(),
+            "RETURN TO MAIN MENU",
+            new Color(81, 93, 79));
+        DrawCenteredText(
+            "CLICK TO CONTINUE",
+            centerX,
+            panel.Y + 505,
+            2,
+            new Color(163, 183, 188));
+        _spriteBatch.End();
+    }
+
+    private static Rectangle BattleResultsButtonBounds() =>
+        new(VirtualWidth / 2 - 240, 265 + 405, 480, 72);
+
+    private bool UpdateBattleSpeedSlider(Point mousePosition, bool leftButtonDown, bool clicked)
+    {
+        if (clicked && BattleSpeedSliderHitBounds().Contains(mousePosition))
+        {
+            _isDraggingBattleSpeedSlider = true;
+        }
+
+        if (!_isDraggingBattleSpeedSlider)
+        {
+            return false;
+        }
+
+        if (leftButtonDown)
+        {
+            var track = BattleSpeedTrackBounds();
+            var progress = Math.Clamp((mousePosition.X - track.X) / (float)track.Width, 0, 1);
+            _battleSpeedMultiplier = MinimumBattleSpeed +
+                progress * (MaximumBattleSpeed - MinimumBattleSpeed);
+        }
+        else
+        {
+            _isDraggingBattleSpeedSlider = false;
+        }
+
+        return true;
+    }
+
+    private static Rectangle BattleSpeedPanelBounds() => new(12, 282, 340, 92);
+
+    private static Rectangle BattleSpeedTrackBounds()
+    {
+        var panel = BattleSpeedPanelBounds();
+        return new Rectangle(panel.X + 20, panel.Y + 50, panel.Width - 40, 8);
+    }
+
+    private static Rectangle BattleSpeedSliderHitBounds()
+    {
+        var track = BattleSpeedTrackBounds();
+        return new Rectangle(track.X - 8, track.Y - 10, track.Width + 16, 28);
     }
 
     private void DrawFocusedBaseHealth()
@@ -2856,7 +3104,9 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
 
     private float CalculateBattleMusicIntensity()
     {
-        if (_screenMode != ScreenMode.Battle || _battle is null)
+        if (_screenMode != ScreenMode.Battle ||
+            _battle is null ||
+            _battle.Status != BattleStatus.Running)
         {
             return 0;
         }
