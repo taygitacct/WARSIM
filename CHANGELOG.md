@@ -4,6 +4,12 @@ Notable changes for War Sim Bettor are recorded here.
 
 ## Unreleased
 
+## 0.1.8 - 2026-12-16
+
+### Balanced
+
+- Mirror both base layouts and combat approach lanes so defending structures and attack routes are positioned symmetrically for Allied and Pact.
+
 ## 0.1.7 - 2026-12-16
 
 ### Balanced

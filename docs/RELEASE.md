@@ -2,11 +2,11 @@
 
 ## Current package
 
-- Version: `0.1.7`
+- Version: `0.1.8`
 - Platform: Windows x64
 - Deployment: self-contained .NET publish; no separate .NET runtime installation is required
 - Target framework: `net11.0`
-- Archive: `release\WarSimBettor-0.1.7-win-x64.zip`
+- Archive: `release\WarSimBettor-0.1.8-win-x64.zip`
 
 ## Rebuild the package
 

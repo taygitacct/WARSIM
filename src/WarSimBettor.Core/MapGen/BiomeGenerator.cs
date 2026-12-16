@@ -43,7 +43,7 @@ public sealed class BiomeGenerator
         }
 
         AddMilitaryBase(map, 12, 12, Faction.Allied, "Allied Command Complex");
-        AddMilitaryBase(map, width - 20, height - 20, Faction.Pact, "Pact Military Base");
+        AddMilitaryBase(map, width - 21, height - 21, Faction.Pact, "Pact Military Base");
         AddCivilianDistricts(map, random);
         return map;
     }
@@ -258,17 +258,20 @@ public sealed class BiomeGenerator
         for (var i = 0; i < structureNames.Length; i++)
         {
             var (dx, dy) = positions[i];
-            var x = originX + dx;
-            var y = originY + dy;
             var isDefense = structureNames[i].Contains("SAM") || structureNames[i].Contains("Pillbox");
+            var structureWidth = isDefense ? 2 : 3;
+            var structureHeight = isDefense ? 2 : 3;
+            var mirrored = faction == Faction.Pact;
+            var x = originX + (mirrored ? 9 - dx - structureWidth : dx);
+            var y = originY + (mirrored ? 9 - dy - structureHeight : dy);
             map.Structures.Add(new MapStructure
             {
                 Id = faction + "_" + i,
                 Name = structureNames[i],
                 X = x,
                 Y = y,
-                Width = isDefense ? 2 : 3,
-                Height = isDefense ? 2 : 3,
+                Width = structureWidth,
+                Height = structureHeight,
                 MaxHitPoints = isDefense ? 800 : 1400,
                 HitPoints = isDefense ? 800 : 1400,
                 Faction = faction,

@@ -831,6 +831,11 @@ public sealed class BattleSimulator
         var targetY = unit.DiversionY ?? baseTargetY;
         var approachX = Map.Width * (unit.Faction == Faction.Allied ? 0.78f : 0.22f);
         var lane = Math.Abs(unit.BattleGroup % 6);
+        if (unit.Faction == Faction.Pact)
+        {
+            lane = 5 - lane;
+        }
+
         var approachY = Map.Height * (lane + 0.5f) / 6;
         var isAtEnemySide = unit.Faction == Faction.Allied
             ? unit.X >= approachX

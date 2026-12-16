@@ -585,6 +585,55 @@ public sealed class CasinoGamesTests
     }
 
     [Fact]
+    public void MilitaryBasesAreMirroredAcrossTheMap()
+    {
+        var map = new BiomeGenerator().Generate(seed: 17);
+        var pactStructures = map.Structures
+            .Where(structure => structure.Faction == Faction.Pact)
+            .ToDictionary(structure => structure.Id["Pact".Length..]);
+
+        foreach (var alliedStructure in map.Structures.Where(
+                     structure => structure.Faction == Faction.Allied))
+        {
+            var pactStructure = pactStructures[alliedStructure.Id["Allied".Length..]];
+
+            Assert.Equal(map.Width - alliedStructure.X - alliedStructure.Width, pactStructure.X);
+            Assert.Equal(map.Height - alliedStructure.Y - alliedStructure.Height, pactStructure.Y);
+            if (!alliedStructure.IsCommandCenter)
+            {
+                Assert.Equal(alliedStructure.Name, pactStructure.Name);
+            }
+            Assert.Equal(alliedStructure.Width, pactStructure.Width);
+            Assert.Equal(alliedStructure.Height, pactStructure.Height);
+        }
+    }
+
+    [Fact]
+    public void OpposingUnitsUseMirroredApproachLanes()
+    {
+        var setup = CreateBattleWithCommandCenters();
+        var allied = CreateTestUnit(
+            id: 1,
+            setup.AlliedUnit,
+            Faction.Allied,
+            x: 10,
+            y: 10);
+        var pact = CreateTestUnit(
+            id: 2,
+            setup.PactUnit,
+            Faction.Pact,
+            x: 54,
+            y: 54);
+        setup.Battle.Units.Add(allied);
+        setup.Battle.Units.Add(pact);
+
+        setup.Battle.Update(0.1f);
+
+        Assert.Equal(64, allied.X + pact.X, precision: 4);
+        Assert.Equal(64, allied.Y + pact.Y, precision: 4);
+    }
+
+    [Fact]
     public void EliminatingAllCombatUnitsDestroysTheirBaseAndDeclaresVictory()
     {
         var setup = CreateBattleWithCommandCenters();
@@ -868,6 +917,7 @@ public sealed class CasinoGamesTests
         Y = y,
         HitPoints = definition.HitPoints,
         MaxHitPoints = definition.HitPoints,
+        BattleGroup = 0,
         IsDecoy = isDecoy
     };
 
