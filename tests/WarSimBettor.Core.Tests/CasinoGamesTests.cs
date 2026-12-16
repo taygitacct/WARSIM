@@ -456,6 +456,112 @@ public sealed class CasinoGamesTests
     }
 
     [Fact]
+    public void UnitsContinueAdvancingTowardEnemyBaseWhileEngagingNearbyEnemies()
+    {
+        var setup = CreateBattleWithCommandCenters();
+        setup.Battle.Units.Add(CreateTestUnit(
+            id: 1,
+            setup.AlliedUnit,
+            Faction.Allied,
+            x: 30,
+            y: 30));
+        setup.Battle.Units.Add(CreateTestUnit(
+            id: 2,
+            setup.PactUnit,
+            Faction.Pact,
+            x: 32,
+            y: 30));
+
+        setup.Battle.Update(1);
+
+        var alliedUnit = setup.Battle.Units.Single(unit => unit.Faction == Faction.Allied);
+        var pactUnit = setup.Battle.Units.Single(unit => unit.Faction == Faction.Pact);
+        Assert.True(alliedUnit.X > 30);
+        Assert.True(pactUnit.X < 32);
+        Assert.True(alliedUnit.HitPoints < alliedUnit.MaxHitPoints);
+        Assert.True(pactUnit.HitPoints < pactUnit.MaxHitPoints);
+        Assert.Equal(BattleStatus.Running, setup.Battle.Status);
+    }
+
+    [Fact]
+    public void UnitsAtTheEnemyFlankAdvanceTowardTheActualCommandCenter()
+    {
+        var setup = CreateBattleWithCommandCenters();
+        setup.Battle.Units.Add(CreateTestUnit(
+            id: 1,
+            setup.AlliedUnit,
+            Faction.Allied,
+            x: 52,
+            y: 57));
+        setup.Battle.Units.Add(CreateTestUnit(
+            id: 2,
+            setup.PactUnit,
+            Faction.Pact,
+            x: 10,
+            y: 10));
+        var beforeDistance = DistanceToCenter(
+            setup.Battle.Units[0],
+            setup.PactCommandCenter);
+
+        setup.Battle.Update(0.1f);
+
+        var alliedUnit = setup.Battle.Units.Single(unit => unit.Faction == Faction.Allied);
+        Assert.True(DistanceToCenter(alliedUnit, setup.PactCommandCenter) < beforeDistance);
+        Assert.True(alliedUnit.X > 52);
+    }
+
+    [Fact]
+    public void DestroyingCommandCenterImmediatelyDeclaresOpposingVictory()
+    {
+        var setup = CreateBattleWithCommandCenters();
+        setup.PactCommandCenter.HitPoints = 100;
+        setup.Battle.Units.Add(CreateTestUnit(
+            id: 1,
+            setup.AlliedUnit,
+            Faction.Allied,
+            x: 53,
+            y: 57));
+        setup.Battle.Units.Add(CreateTestUnit(
+            id: 2,
+            setup.PactUnit,
+            Faction.Pact,
+            x: 15,
+            y: 15));
+
+        setup.Battle.Update(0.1f);
+
+        Assert.True(setup.PactCommandCenter.IsDestroyed);
+        Assert.False(setup.AlliedCommandCenter.IsDestroyed);
+        Assert.Equal(BattleStatus.AlliedVictory, setup.Battle.Status);
+    }
+
+    [Fact]
+    public void EliminatingAllCombatUnitsDestroysTheirBaseAndDeclaresVictory()
+    {
+        var setup = CreateBattleWithCommandCenters();
+        setup.Battle.Units.Add(CreateTestUnit(
+            id: 1,
+            setup.AlliedUnit,
+            Faction.Allied,
+            x: 10,
+            y: 10,
+            isDecoy: true));
+        setup.Battle.Units.Add(CreateTestUnit(
+            id: 2,
+            setup.PactUnit,
+            Faction.Pact,
+            x: 32,
+            y: 32));
+
+        setup.Battle.Update(0.1f);
+
+        Assert.True(setup.AlliedCommandCenter.IsDestroyed);
+        Assert.False(setup.PactCommandCenter.IsDestroyed);
+        Assert.Equal(BattleStatus.PactVictory, setup.Battle.Status);
+        Assert.Equal(1, setup.Battle.Analytics.AlliedStructuresDestroyed);
+    }
+
+    [Fact]
     public void ExplosiveCivilianPropsChainDetonateAndCraterNearbyTerrain()
     {
         static Country MakeCountry(string id, Faction faction) => new()
@@ -632,4 +738,114 @@ public sealed class CasinoGamesTests
         Assert.True(fence.IsDestroyed);
         Assert.True(map[10, 10].IsBurning);
     }
+
+    private static BattleTestSetup CreateBattleWithCommandCenters()
+    {
+        var allied = new Country
+        {
+            Id = "ALLY",
+            Name = "Allied",
+            Faction = Faction.Allied,
+            BasePower = 1,
+            CurrentPower = 1,
+            Doctrine = "Test",
+            SignatureTrait = "Test"
+        };
+        var pact = new Country
+        {
+            Id = "PACT",
+            Name = "Pact",
+            Faction = Faction.Pact,
+            BasePower = 1,
+            CurrentPower = 1,
+            Doctrine = "Test",
+            SignatureTrait = "Test"
+        };
+        var alliedUnit = MakeUnitDefinition("ally_unit", allied.Id);
+        var pactUnit = MakeUnitDefinition("pact_unit", pact.Id);
+        var alliedCommandCenter = MakeCommandCenter("ally_command", Faction.Allied, 2, 2);
+        var pactCommandCenter = MakeCommandCenter("pact_command", Faction.Pact, 56, 56);
+        var map = new BattleMap(64, 64);
+        map.Structures.Add(alliedCommandCenter);
+        map.Structures.Add(pactCommandCenter);
+        var battle = new BattleSimulator(
+            map,
+            [allied, pact],
+            [alliedUnit, pactUnit],
+            seed: 1);
+        battle.Units.Clear();
+
+        return new BattleTestSetup(
+            battle,
+            alliedUnit,
+            pactUnit,
+            alliedCommandCenter,
+            pactCommandCenter);
+    }
+
+    private static UnitDefinition MakeUnitDefinition(string id, string countryId) => new()
+    {
+        Id = id,
+        Name = id,
+        CountryId = countryId,
+        Role = UnitRole.Infantry,
+        TargetType = UnitTargetType.Both,
+        HitPoints = 1000,
+        MoveSpeed = 4,
+        AttackDamage = 100,
+        AttackRange = 8,
+        FireRate = 0.1f,
+        SpawnCost = 1
+    };
+
+    private static SimUnit CreateTestUnit(
+        int id,
+        UnitDefinition definition,
+        Faction faction,
+        float x,
+        float y,
+        bool isDecoy = false) => new()
+    {
+        Id = id,
+        Definition = definition,
+        Faction = faction,
+        X = x,
+        Y = y,
+        HitPoints = definition.HitPoints,
+        MaxHitPoints = definition.HitPoints,
+        IsDecoy = isDecoy
+    };
+
+    private static MapStructure MakeCommandCenter(
+        string id,
+        Faction faction,
+        int x,
+        int y) => new()
+    {
+        Id = id,
+        Name = $"{faction} Command Center",
+        X = x,
+        Y = y,
+        Width = 5,
+        Height = 5,
+        MaxHitPoints = 5000,
+        HitPoints = 5000,
+        Faction = faction,
+        IsMilitaryTarget = true,
+        IsCommandCenter = true
+    };
+
+    private static float DistanceToCenter(SimUnit unit, MapStructure structure)
+    {
+        var dx = unit.X - (structure.X + structure.Width * 0.5f);
+        var dy = unit.Y - (structure.Y + structure.Height * 0.5f);
+        return MathF.Sqrt(dx * dx + dy * dy);
+    }
+
+    private sealed record BattleTestSetup(
+        BattleSimulator Battle,
+        UnitDefinition AlliedUnit,
+        UnitDefinition PactUnit,
+        MapStructure AlliedCommandCenter,
+        MapStructure PactCommandCenter);
 }

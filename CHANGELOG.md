@@ -2,6 +2,17 @@
 
 Notable changes for War Sim Bettor are recorded here.
 
+## Unreleased
+
+## 0.1.1 - 2026-12-15
+
+### Fixed
+
+- Keep units advancing toward the actual enemy command center while engaging nearby enemies.
+- End battles immediately when a command center is destroyed, or when a faction loses all combat units; show the winner and wager payout.
+- Add a large explosion effect and sound when a command center is destroyed.
+- Make the window resizable while scaling the 1920x1080 game canvas and mouse input consistently.
+
 ## 0.1.0 - 2026-12-15
 
 Initial packaged Windows release.
@@ -11,7 +22,7 @@ Initial packaged Windows release.
 - Real-time battles with procedurally generated, destructible maps, country rosters, unit groups, and opposing command centers.
 - Pre-battle and live wagers, dynamic odds, battle analytics, tactical interventions, and persistent player/country progression.
 - Officers' Mess games: Blackjack, Roulette, and Prize Wheel; plus War Room upgrades and cosmetics.
-- Camera pan/zoom, minimap navigation, key-layout help, and a 1920x1080 game window.
+- Camera pan/zoom, minimap navigation, key-layout help, and a resizable window with a 1920x1080 virtual canvas.
 - An original layered procedural score with sustained horns, a trumpet lead, and low drum accents that grow with battle intensity.
 - Faction-themed battlefield colors, country flags on command centers, and generated impact sounds.
 - Self-contained Windows x64 packaging, project documentation, author credits, and third-party notices.

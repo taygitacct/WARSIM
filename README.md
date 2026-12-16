@@ -2,9 +2,15 @@
 
 War Sim Bettor is a Windows game about analyzing fictionalized country matchups, placing wagers, and watching large AI-driven battles unfold across destructible procedural maps. Between battles, players can visit the Officers' Mess casino and the War Room.
 
+## Battle objectives
+
+Units advance toward the opposing command center while fighting nearby threats. Destroying a command center ends the battle immediately. A faction is also defeated if it loses all combat units; its command center is destroyed and the surviving faction wins. Victory updates the country record and settles any wagers.
+
 ## Play
 
 The packaged Windows x64 release is self-contained. Extract the release ZIP and run `WarSimBettor.Game.exe`. No separate .NET installation is needed for that package.
+
+The game window is resizable. The 1920x1080 layout scales proportionally to fit, with letterboxing when the window's aspect ratio differs.
 
 The pre-battle screen includes a music slider. Its midpoint (50%) is the original base mix; 0% is silent and 100% is twice the base level. The setting is adjusted by clicking or dragging the slider.
 
@@ -32,7 +38,7 @@ Create a self-contained Windows x64 package:
 .\scripts\package-release.ps1
 ```
 
-The package is written to `release\WarSimBettor-0.1.0-win-x64.zip`. Build outputs and release archives are excluded from source-control tracking by `.gitignore`.
+The package is written to `release\WarSimBettor-0.1.1-win-x64.zip`. Build outputs and release archives are excluded from source-control tracking by `.gitignore`.
 
 ## Save data
 

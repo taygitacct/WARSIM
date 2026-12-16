@@ -17,9 +17,12 @@ namespace WarSimBettor.Game;
 
 public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
 {
+    private const int VirtualWidth = 1920;
+    private const int VirtualHeight = 1080;
     private readonly GraphicsDeviceManager _graphics;
     private SpriteBatch? _spriteBatch;
     private Texture2D? _pixel;
+    private RenderTarget2D? _sceneRenderTarget;
     private Texture2D? _terrainTexture;
     private BattleMap? _terrainTextureMap;
     private Color[]? _terrainPixels;
@@ -122,21 +125,24 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
 
     protected override void Initialize()
     {
-        _graphics.PreferredBackBufferWidth = 1920;
-        _graphics.PreferredBackBufferHeight = 1080;
+        _graphics.PreferredBackBufferWidth = VirtualWidth;
+        _graphics.PreferredBackBufferHeight = VirtualHeight;
         _graphics.PreferredBackBufferFormat = SurfaceFormat.Color;
         _graphics.PreferredDepthStencilFormat = DepthFormat.None;
         _graphics.IsFullScreen = false;
+        Window.AllowUserResizing = true;
         _graphics.ApplyChanges();
         _camera = new Camera2D(
-            _graphics.PreferredBackBufferWidth,
-            _graphics.PreferredBackBufferHeight);
+            VirtualWidth,
+            VirtualHeight);
         base.Initialize();
     }
 
     protected override void LoadContent()
     {
         _spriteBatch = new SpriteBatch(GraphicsDevice);
+        GraphicsDevice.DeviceReset += HandleGraphicsDeviceReset;
+        CreateSceneRenderTarget();
         _pixel = new Texture2D(GraphicsDevice, 1, 1);
         _pixel.SetData([Color.White]);
         _sprites = new ProceduralSpriteAtlas(GraphicsDevice);
@@ -202,8 +208,8 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
                 _map.Height * TileSize * 0.5f),
             _map.Width * TileSize,
             _map.Height * TileSize,
-            _graphics.PreferredBackBufferWidth,
-            _graphics.PreferredBackBufferHeight);
+            VirtualWidth,
+            VirtualHeight);
     }
 
     protected override void Update(GameTime gameTime)
@@ -278,16 +284,16 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
 
         _camera.Update(
             gameTime,
-            _graphics.PreferredBackBufferWidth,
-            _graphics.PreferredBackBufferHeight,
+            VirtualWidth,
+            VirtualHeight,
             mousePosition);
 
         if (mouse.ScrollWheelValue != _lastScrollValue)
         {
             var delta = (mouse.ScrollWheelValue - _lastScrollValue) / 120f * 0.12f;
             _camera.ApplyZoom(delta, mousePosition.ToVector2(),
-                _graphics.PreferredBackBufferWidth,
-                _graphics.PreferredBackBufferHeight);
+                VirtualWidth,
+                VirtualHeight);
             _lastScrollValue = mouse.ScrollWheelValue;
         }
 
@@ -300,8 +306,8 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
                 new Vector2(mapX, mapY),
                 _map.Width * TileSize,
                 _map.Height * TileSize,
-                _graphics.PreferredBackBufferWidth,
-                _graphics.PreferredBackBufferHeight);
+                VirtualWidth,
+                VirtualHeight);
         }
 
         if (_liveWagerRemaining > 0 && clicked)
@@ -333,12 +339,25 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
             var stepCount = 0;
             while (_fixedAccumulator >= fixedStep && stepCount < 5)
             {
+                var activeCommandCenters = _battle.Map.Structures
+                    .Where(structure => structure.IsCommandCenter && !structure.IsDestroyed)
+                    .ToArray();
                 var previousUnits = _battle.Units
                     .Where(unit => !unit.IsDecoy)
                     .Select(unit => (Unit: unit, Position: new Vector2(unit.X, unit.Y)))
                     .ToArray();
                 _battle.Update(fixedStep * battleSpeed);
                 UpdateTerrainDestructionAudio();
+                foreach (var commandCenter in activeCommandCenters.Where(structure => structure.IsDestroyed))
+                {
+                    AddBattleExplosion(
+                        new Vector2(
+                            commandCenter.X + commandCenter.Width / 2f,
+                            commandCenter.Y + commandCenter.Height / 2f),
+                        scale: 4,
+                        forceSound: true);
+                }
+
                 var survivingUnits = _battle.Units.ToHashSet();
                 foreach (var (unit, position) in previousUnits)
                 {
@@ -361,6 +380,36 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
     }
 
     protected override void Draw(GameTime gameTime)
+    {
+        if (_sceneRenderTarget is null || _spriteBatch is null)
+        {
+            DrawScene(gameTime);
+            return;
+        }
+
+        GraphicsDevice.SetRenderTarget(_sceneRenderTarget);
+        DrawScene(gameTime);
+        GraphicsDevice.SetRenderTarget(null);
+        GraphicsDevice.Clear(new Color(24, 27, 31));
+
+        var viewport = GraphicsDevice.Viewport;
+        var presentationBounds = GetPresentationBounds(viewport.Width, viewport.Height);
+        if (presentationBounds.Width <= 0 || presentationBounds.Height <= 0)
+        {
+            return;
+        }
+
+        _spriteBatch.Begin(
+            SpriteSortMode.Deferred,
+            BlendState.Opaque,
+            SamplerState.PointClamp,
+            DepthStencilState.None,
+            RasterizerState.CullNone);
+        _spriteBatch.Draw(_sceneRenderTarget, presentationBounds, Color.White);
+        _spriteBatch.End();
+    }
+
+    private void DrawScene(GameTime gameTime)
     {
         GraphicsDevice.Clear(new Color(24, 27, 31));
         if (_spriteBatch is null || _pixel is null || _map is null || _camera is null)
@@ -421,19 +470,19 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
             DepthStencilState.None,
             RasterizerState.CullNone,
             transformMatrix: _camera.GetTransform(
-                _graphics.PreferredBackBufferWidth,
-                _graphics.PreferredBackBufferHeight));
+                VirtualWidth,
+                VirtualHeight));
 
         var topLeft = _camera.ScreenToWorld(
             Vector2.Zero,
-            _graphics.PreferredBackBufferWidth,
-            _graphics.PreferredBackBufferHeight);
+            VirtualWidth,
+            VirtualHeight);
         var bottomRight = _camera.ScreenToWorld(
             new Vector2(
-                _graphics.PreferredBackBufferWidth,
-                _graphics.PreferredBackBufferHeight),
-            _graphics.PreferredBackBufferWidth,
-            _graphics.PreferredBackBufferHeight);
+                VirtualWidth,
+                VirtualHeight),
+            VirtualWidth,
+            VirtualHeight);
 
         _spriteBatch.Draw(
             _terrainTexture!,
@@ -573,7 +622,7 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
         if (_liveWagerRemaining > 0 && _liveOdds is not null)
         {
             var panelRect = new Rectangle(
-                (_graphics.PreferredBackBufferWidth - 820) / 2,
+                (VirtualWidth - 820) / 2,
                 20,
                 820,
                 150);
@@ -616,7 +665,7 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
                 SamplerState.PointClamp,
                 DepthStencilState.None,
                 RasterizerState.CullNone);
-            var centerX = _graphics.PreferredBackBufferWidth / 2;
+            var centerX = VirtualWidth / 2;
             DrawMenuButton(
                 new Rectangle(centerX - 390, 108, 250, 54),
                 "BET ALLIED 100",
@@ -658,16 +707,16 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
                 RasterizerState.CullNone);
             DrawCenteredText(
                 $"CREDITS {_player.Credits} ACTIONS {_interventionUsesRemaining} Q ALLIED E PACT 1-0 NUDGES",
-                _graphics.PreferredBackBufferWidth / 2,
-                _graphics.PreferredBackBufferHeight - 68,
+                VirtualWidth / 2,
+                VirtualHeight - 68,
                 3,
                 new Color(230, 230, 220));
             if (_actionMessageRemaining > 0 && !string.IsNullOrEmpty(_betMessage))
             {
                 DrawCenteredText(
                     _betMessage,
-                    _graphics.PreferredBackBufferWidth / 2,
-                    _graphics.PreferredBackBufferHeight - 102,
+                    VirtualWidth / 2,
+                    VirtualHeight - 102,
                     3,
                     new Color(240, 198, 102));
             }
@@ -697,12 +746,12 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
 
         var viewTopLeft = _camera.ScreenToWorld(
             Vector2.Zero,
-            _graphics.PreferredBackBufferWidth,
-            _graphics.PreferredBackBufferHeight);
+            VirtualWidth,
+            VirtualHeight);
         var viewBottomRight = _camera.ScreenToWorld(
-            new Vector2(_graphics.PreferredBackBufferWidth, _graphics.PreferredBackBufferHeight),
-            _graphics.PreferredBackBufferWidth,
-            _graphics.PreferredBackBufferHeight);
+            new Vector2(VirtualWidth, VirtualHeight),
+            VirtualWidth,
+            VirtualHeight);
         var cameraRect = new Rectangle(
             minimapRect.X + (int)(viewTopLeft.X / (_map.Width * TileSize) * minimapRect.Width),
             minimapRect.Y + (int)(viewTopLeft.Y / (_map.Height * TileSize) * minimapRect.Height),
@@ -724,8 +773,8 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
                 DepthStencilState.None,
                 RasterizerState.CullNone);
             var banner = new Rectangle(
-                (_graphics.PreferredBackBufferWidth - 760) / 2,
-                _graphics.PreferredBackBufferHeight - 80,
+                (VirtualWidth - 760) / 2,
+                VirtualHeight - 80,
                 760,
                 52);
             _spriteBatch.Draw(_pixel, banner, new Color(20, 24, 28, 230));
@@ -738,6 +787,38 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
         base.Draw(gameTime);
     }
 
+    private void CreateSceneRenderTarget()
+    {
+        _sceneRenderTarget?.Dispose();
+        _sceneRenderTarget = new RenderTarget2D(
+            GraphicsDevice,
+            VirtualWidth,
+            VirtualHeight,
+            false,
+            SurfaceFormat.Color,
+            DepthFormat.None);
+    }
+
+    private void HandleGraphicsDeviceReset(object? sender, EventArgs e) =>
+        CreateSceneRenderTarget();
+
+    private static Rectangle GetPresentationBounds(int width, int height)
+    {
+        if (width <= 0 || height <= 0)
+        {
+            return Rectangle.Empty;
+        }
+
+        var scale = Math.Min(width / (float)VirtualWidth, height / (float)VirtualHeight);
+        var scaledWidth = (int)MathF.Round(VirtualWidth * scale);
+        var scaledHeight = (int)MathF.Round(VirtualHeight * scale);
+        return new Rectangle(
+            (width - scaledWidth) / 2,
+            (height - scaledHeight) / 2,
+            scaledWidth,
+            scaledHeight);
+    }
+
     private void UpdateIntermissionInput(Point mousePosition, bool clicked)
     {
         if (!clicked || _player is null ||
@@ -746,8 +827,8 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
             return;
         }
 
-        var centerX = _graphics.PreferredBackBufferWidth / 2;
-        var centerY = _graphics.PreferredBackBufferHeight / 2;
+        var centerX = VirtualWidth / 2;
+        var centerY = VirtualHeight / 2;
         var point = mousePosition;
         var blackjackY = centerY - 190;
         var blackjackButtons = new[]
@@ -980,8 +1061,8 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
             return;
         }
 
-        var width = _graphics.PreferredBackBufferWidth;
-        var height = _graphics.PreferredBackBufferHeight;
+        var width = VirtualWidth;
+        var height = VirtualHeight;
         var centerX = width / 2;
         var centerY = height / 2;
         var panel = new Rectangle(centerX - 520, centerY - 400, 1040, 800);
@@ -1098,8 +1179,8 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
             return;
         }
 
-        var centerX = _graphics.PreferredBackBufferWidth / 2;
-        var centerY = _graphics.PreferredBackBufferHeight / 2;
+        var centerX = VirtualWidth / 2;
+        var centerY = VirtualHeight / 2;
         var point = mousePosition;
         if (ArsenalCloseButton(centerX, centerY).Contains(point))
         {
@@ -1149,8 +1230,8 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
             return;
         }
 
-        var width = _graphics.PreferredBackBufferWidth;
-        var height = _graphics.PreferredBackBufferHeight;
+        var width = VirtualWidth;
+        var height = VirtualHeight;
         var centerX = width / 2;
         var centerY = height / 2;
         var panel = new Rectangle(centerX - 560, centerY - 420, 1120, 840);
@@ -1433,7 +1514,8 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
         });
 
         SaveCurrentState();
-        _betMessage = $"VICTORY PAYOUT {payout} CREDITS - BANKROLL {_player.Credits}";
+        _betMessage =
+            $"{winner.Name.ToUpperInvariant()} VICTORY - PAYOUT {payout} CREDITS - BANKROLL {_player.Credits}";
         _screenMode = ScreenMode.Intermission;
     }
 
@@ -1488,8 +1570,8 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
                 _map.Height * TileSize * 0.5f),
             _map.Width * TileSize,
             _map.Height * TileSize,
-            _graphics.PreferredBackBufferWidth,
-            _graphics.PreferredBackBufferHeight);
+            VirtualWidth,
+            VirtualHeight);
         _bettingEngine = new BettingEngine(_player);
         _interventionSystem = new InterventionSystem(_player);
         _screenMode = ScreenMode.PreBattle;
@@ -1590,8 +1672,8 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
 
         var worldPosition = _camera.ScreenToWorld(
             mousePosition.ToVector2(),
-            _graphics.PreferredBackBufferWidth,
-            _graphics.PreferredBackBufferHeight);
+            VirtualWidth,
+            VirtualHeight);
         var targetX = Math.Clamp(worldPosition.X / TileSize, 0, _battle.Map.Width - 1);
         var targetY = Math.Clamp(worldPosition.Y / TileSize, 0, _battle.Map.Height - 1);
 
@@ -1619,8 +1701,8 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
         {
             if ((keyboard.IsKeyDown(Keys.Escape) && oldKeyboard.IsKeyUp(Keys.Escape)) ||
                 (clicked && KeyLayoutCloseButton(
-                    _graphics.PreferredBackBufferWidth / 2,
-                    _graphics.PreferredBackBufferHeight / 2).Contains(mousePosition)))
+                    VirtualWidth / 2,
+                    VirtualHeight / 2).Contains(mousePosition)))
             {
                 _showKeyLayout = false;
             }
@@ -1628,8 +1710,8 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
             return;
         }
 
-        var centerX = _graphics.PreferredBackBufferWidth / 2;
-        var centerY = _graphics.PreferredBackBufferHeight / 2;
+        var centerX = VirtualWidth / 2;
+        var centerY = VirtualHeight / 2;
         var volumeTrack = MusicVolumeTrack(centerX, centerY);
         if (mouseDown && volumeTrack.Contains(mousePosition))
         {
@@ -1680,8 +1762,8 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
             return;
         }
 
-        var width = _graphics.PreferredBackBufferWidth;
-        var height = _graphics.PreferredBackBufferHeight;
+        var width = VirtualWidth;
+        var height = VirtualHeight;
         centerX = width / 2;
         centerY = height / 2;
 
@@ -1781,7 +1863,7 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
             return;
         }
 
-        var centerX = _graphics.PreferredBackBufferWidth / 2;
+        var centerX = VirtualWidth / 2;
         var buttonY = 108;
         if (MenuButtonContains(mousePosition, new Rectangle(centerX - 390, buttonY, 250, 54)))
         {
@@ -1823,8 +1905,8 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
             return;
         }
 
-        var width = _graphics.PreferredBackBufferWidth;
-        var height = _graphics.PreferredBackBufferHeight;
+        var width = VirtualWidth;
+        var height = VirtualHeight;
         var centerX = width / 2;
         var centerY = height / 2;
         var panel = new Rectangle(centerX - 530, centerY - 460, 1060, 920);
@@ -1963,8 +2045,8 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
             return;
         }
 
-        var viewportWidth = _graphics.PreferredBackBufferWidth;
-        var viewportHeight = _graphics.PreferredBackBufferHeight;
+        var viewportWidth = VirtualWidth;
+        var viewportHeight = VirtualHeight;
         var panel = new Rectangle(centerX - 500, centerY - 330, 1000, 660);
         _spriteBatch.Draw(_pixel, new Rectangle(0, 0, viewportWidth, viewportHeight), new Color(0, 0, 0, 210));
         _spriteBatch.Draw(_pixel, panel, new Color(27, 34, 41));
@@ -2310,7 +2392,7 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
         if (explosion.Age < 0.9f)
         {
             var progress = explosion.Age / 0.9f;
-            var radius = 4 + (int)(progress * 24);
+            var radius = (4 + (int)(progress * 24)) * explosion.Scale;
             var alpha = (byte)Math.Clamp((int)(210 * (1 - progress)), 0, 210);
             _spriteBatch.Draw(
                 _pixel,
@@ -2391,7 +2473,7 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
             return;
         }
 
-        var panel = new Rectangle(_graphics.PreferredBackBufferWidth - 260, 154, 248, 210);
+        var panel = new Rectangle(VirtualWidth - 260, 154, 248, 210);
         var units = _battle.Units.Where(unit => !unit.IsDestroyed && !unit.IsDecoy).ToArray();
         var veterans = units.Count(unit => unit.VeterancyLevel == 1);
         var elites = units.Count(unit => unit.VeterancyLevel == 2);
@@ -2425,8 +2507,8 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
             return;
         }
 
-        var width = _graphics.PreferredBackBufferWidth;
-        var height = _graphics.PreferredBackBufferHeight;
+        var width = VirtualWidth;
+        var height = VirtualHeight;
         var ticker = new Rectangle(0, height - 40, width, 40);
         var headlineIndex = (int)(_battle.ElapsedSeconds / 18) % WarCorrespondentHeadlines.Length;
         var text = $"  WAR CORRESPONDENT  //  {WarCorrespondentHeadlines[headlineIndex]}  //  ";
@@ -2455,8 +2537,8 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
             return;
         }
 
-        var width = _graphics.PreferredBackBufferWidth;
-        var height = _graphics.PreferredBackBufferHeight;
+        var width = VirtualWidth;
+        var height = VirtualHeight;
         _spriteBatch.Begin(
             SpriteSortMode.Deferred,
             BlendState.AlphaBlend,
@@ -2488,7 +2570,7 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
             RasterizerState.CullNone);
         _spriteBatch.Draw(
             _pixel,
-            new Rectangle(0, 0, _graphics.PreferredBackBufferWidth, _graphics.PreferredBackBufferHeight),
+            new Rectangle(0, 0, VirtualWidth, VirtualHeight),
             color);
         _spriteBatch.End();
     }
@@ -2504,7 +2586,10 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
         return cycleTime >= 100 && cycleTime < 170;
     }
 
-    private void AddBattleExplosion(Vector2 position)
+    private void AddBattleExplosion(
+        Vector2 position,
+        int scale = 1,
+        bool forceSound = false)
     {
         if (_battle is null)
         {
@@ -2518,9 +2603,10 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
 
         _battleExplosions.Add(new BattleExplosion(
             position.X * TileSize,
-            position.Y * TileSize));
+            position.Y * TileSize,
+            Math.Max(1, scale)));
 
-        if (_battle.ElapsedSeconds - _lastExplosionSoundTime < 0.35f)
+        if (!forceSound && _battle.ElapsedSeconds - _lastExplosionSoundTime < 0.35f)
         {
             return;
         }
@@ -2633,15 +2719,25 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
     private Point ScaleMousePosition(Point position)
     {
         var clientBounds = Window.ClientBounds;
-        var viewport = _graphics.GraphicsDevice.Viewport;
+        var viewport = GraphicsDevice.Viewport;
         if (clientBounds.Width <= 0 || clientBounds.Height <= 0)
         {
             return position;
         }
 
+        var presentationBounds = GetPresentationBounds(viewport.Width, viewport.Height);
+        if (presentationBounds.Width <= 0 || presentationBounds.Height <= 0)
+        {
+            return position;
+        }
+
+        var viewportX = position.X * viewport.Width / (float)clientBounds.Width;
+        var viewportY = position.Y * viewport.Height / (float)clientBounds.Height;
         return new Point(
-            (int)MathF.Round(position.X * viewport.Width / (float)clientBounds.Width),
-            (int)MathF.Round(position.Y * viewport.Height / (float)clientBounds.Height));
+            (int)MathF.Round((viewportX - presentationBounds.X) * VirtualWidth /
+                             (float)presentationBounds.Width),
+            (int)MathF.Round((viewportY - presentationBounds.Y) * VirtualHeight /
+                             (float)presentationBounds.Height));
     }
 
     private static bool MenuButtonContains(Point point, Rectangle bounds) =>
@@ -2724,6 +2820,12 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
     {
         if (disposing)
         {
+            if (_sceneRenderTarget is not null)
+            {
+                GraphicsDevice.DeviceReset -= HandleGraphicsDeviceReset;
+                _sceneRenderTarget.Dispose();
+            }
+
             _terrainTexture?.Dispose();
             _minimapTexture?.Dispose();
             _pixel?.Dispose();
@@ -2746,10 +2848,11 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
         base.Dispose(disposing);
     }
 
-    private sealed class BattleExplosion(float x, float y)
+    private sealed class BattleExplosion(float x, float y, int scale = 1)
     {
         public float X { get; } = x;
         public float Y { get; } = y;
+        public int Scale { get; } = scale;
         public float Age { get; set; }
     }
 
@@ -2926,7 +3029,7 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
     }
 
     private Rectangle MinimapBounds() =>
-        new(_graphics.PreferredBackBufferWidth - 140, 12, 128, 128);
+        new(VirtualWidth - 140, 12, 128, 128);
 
     private static Color GetBiomeColor(BiomeType biome) => biome switch
     {

@@ -16,6 +16,8 @@ public sealed class BattleSimulator
     private readonly IReadOnlyList<Country> _allCountries;
     private readonly Dictionary<string, string> _countryTraits;
     private readonly Dictionary<(int X, int Y), List<MapStructure>> _structuresByAnchor = [];
+    private readonly MapStructure? _alliedCommandCenter;
+    private readonly MapStructure? _pactCommandCenter;
     private readonly SpatialGrid _grid = new(16);
     private readonly PooledProjectile[] _projectiles = new PooledProjectile[2048];
     private readonly bool[] _liveWagerOpened = [false, false, false];
@@ -41,6 +43,10 @@ public sealed class BattleSimulator
         IReadOnlyList<Country>? allCountries = null)
     {
         Map = map;
+        _alliedCommandCenter = map.Structures.FirstOrDefault(
+            structure => structure.IsCommandCenter && structure.Faction == Faction.Allied);
+        _pactCommandCenter = map.Structures.FirstOrDefault(
+            structure => structure.IsCommandCenter && structure.Faction == Faction.Pact);
         Countries = countries;
         _allCountries = allCountries ?? countries;
         _countryTraits = _allCountries.ToDictionary(country => country.Id, country => country.SignatureTrait);
@@ -261,10 +267,8 @@ public sealed class BattleSimulator
                     unit.Cooldown = GetCooldownDuration(unit);
                 }
             }
-            else
-            {
-                MoveTowardEnemyBase(unit, deltaSeconds);
-            }
+
+            MoveTowardEnemyBase(unit, deltaSeconds, preserveFacing: target is not null);
         }
 
         Units.RemoveAll(unit => unit.IsDestroyed);
@@ -768,10 +772,17 @@ public sealed class BattleSimulator
         name.Contains("Bus", StringComparison.OrdinalIgnoreCase) ||
         name.Contains("Rover", StringComparison.OrdinalIgnoreCase);
 
-    private void MoveTowardEnemyBase(SimUnit unit, float deltaSeconds)
+    private void MoveTowardEnemyBase(SimUnit unit, float deltaSeconds, bool preserveFacing)
     {
-        var baseTargetX = unit.Faction == Faction.Allied ? Map.Width - 20 : 20;
-        var baseTargetY = unit.Faction == Faction.Allied ? Map.Height - 20 : 20;
+        var enemyCommandCenter = unit.Faction == Faction.Allied
+            ? _pactCommandCenter
+            : _alliedCommandCenter;
+        var baseTargetX = enemyCommandCenter is null
+            ? unit.Faction == Faction.Allied ? Map.Width - 20 : 20
+            : enemyCommandCenter.X + enemyCommandCenter.Width * 0.5f;
+        var baseTargetY = enemyCommandCenter is null
+            ? unit.Faction == Faction.Allied ? Map.Height - 20 : 20
+            : enemyCommandCenter.Y + enemyCommandCenter.Height * 0.5f;
         var targetX = unit.DiversionX ?? baseTargetX;
         var targetY = unit.DiversionY ?? baseTargetY;
         var approachX = Map.Width * (unit.Faction == Faction.Allied ? 0.78f : 0.22f);
@@ -794,7 +805,10 @@ public sealed class BattleSimulator
             return;
         }
 
-        unit.FacingRadians = MathF.Atan2(dy, dx);
+        if (!preserveFacing)
+        {
+            unit.FacingRadians = MathF.Atan2(dy, dx);
+        }
         var speedMultiplier = unit.MoveSpeedMultiplier;
         var tileX = (int)unit.X;
         var tileY = (int)unit.Y;
@@ -883,6 +897,14 @@ public sealed class BattleSimulator
                 else
                 {
                     Analytics.AlliedStructuresDestroyed++;
+                }
+
+                if (target.IsCommandCenter && target.Faction is Faction destroyedFaction)
+                {
+                    Status = destroyedFaction == Faction.Allied
+                        ? BattleStatus.PactVictory
+                        : BattleStatus.AlliedVictory;
+                    return;
                 }
             }
 
@@ -1045,21 +1067,59 @@ public sealed class BattleSimulator
 
     private void EvaluateVictory()
     {
-        var alliedUnits = Units.Any(unit => unit.Faction == Faction.Allied);
-        var pactUnits = Units.Any(unit => unit.Faction == Faction.Pact);
-        var alliedStructures = Map.Structures.Any(structure =>
-            structure.Faction == Faction.Allied && !structure.IsDestroyed);
-        var pactStructures = Map.Structures.Any(structure =>
-            structure.Faction == Faction.Pact && !structure.IsDestroyed);
+        if (Status != BattleStatus.Running)
+        {
+            return;
+        }
 
-        if (!pactUnits && !pactStructures)
+        var alliedCommandCenter = _alliedCommandCenter;
+        var pactCommandCenter = _pactCommandCenter;
+
+        if (alliedCommandCenter is not null && pactCommandCenter is not null)
         {
-            Status = BattleStatus.AlliedVictory;
+            if (alliedCommandCenter.IsDestroyed && !pactCommandCenter.IsDestroyed)
+            {
+                Status = BattleStatus.PactVictory;
+                return;
+            }
+
+            if (pactCommandCenter.IsDestroyed && !alliedCommandCenter.IsDestroyed)
+            {
+                Status = BattleStatus.AlliedVictory;
+                return;
+            }
         }
-        else if (!alliedUnits && !alliedStructures)
+
+        var alliedUnits = Units.Any(unit =>
+            !unit.IsDestroyed && !unit.IsDecoy && unit.Faction == Faction.Allied);
+        var pactUnits = Units.Any(unit =>
+            !unit.IsDestroyed && !unit.IsDecoy && unit.Faction == Faction.Pact);
+        if (alliedUnits == pactUnits)
         {
-            Status = BattleStatus.PactVictory;
+            return;
         }
+
+        var defeatedFaction = alliedUnits ? Faction.Pact : Faction.Allied;
+        var defeatedCommandCenter = defeatedFaction == Faction.Allied
+            ? alliedCommandCenter
+            : pactCommandCenter;
+        if (defeatedCommandCenter is not null &&
+            !defeatedCommandCenter.IsDestroyed &&
+            defeatedCommandCenter.ApplyDamage(defeatedCommandCenter.HitPoints))
+        {
+            if (defeatedFaction == Faction.Allied)
+            {
+                Analytics.AlliedStructuresDestroyed++;
+            }
+            else
+            {
+                Analytics.PactStructuresDestroyed++;
+            }
+        }
+
+        Status = alliedUnits
+            ? BattleStatus.AlliedVictory
+            : BattleStatus.PactVictory;
     }
 
     private void AcquireProjectile(float startX, float startY, float endX, float endY)
