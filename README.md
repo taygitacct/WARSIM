@@ -40,7 +40,7 @@ Create a self-contained Windows x64 package:
 .\scripts\package-release.ps1
 ```
 
-The package is written to `release\WarSimBettor-0.1.6-win-x64.zip`. Build outputs and release archives are excluded from source-control tracking by `.gitignore`.
+The package is written to `release\WarSimBettor-0.1.7-win-x64.zip`. Build outputs and release archives are excluded from source-control tracking by `.gitignore`.
 
 ## Save data
 

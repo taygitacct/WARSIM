@@ -550,8 +550,11 @@ public sealed class CasinoGamesTests
         Assert.All(
             groundUnitsByFaction,
             factionUnits => Assert.Equal(
-                (int)MathF.Ceiling(factionUnits.Value.Length * 0.06f),
+                Math.Min(
+                    factionUnits.Value.Count(unit => unit.Definition.Role == UnitRole.Infantry),
+                    Math.Clamp((int)MathF.Ceiling(factionUnits.Value.Length * 0.02f), 1, 4)),
                 defenders.Count(unit => unit.Faction == factionUnits.Key)));
+        Assert.All(defenders, defender => Assert.Equal(UnitRole.Infantry, defender.Definition.Role));
 
         var initialPositions = defenders.ToDictionary(
             unit => unit.Id,
@@ -562,6 +565,23 @@ public sealed class CasinoGamesTests
         {
             Assert.Equal(initialPositions[defender.Id], (defender.X, defender.Y));
         }
+    }
+
+    [Fact]
+    public void BaseGarrisonsAreCappedAtFourUnitsPerFaction()
+    {
+        var setup = CreateBattleWithCommandCenters(
+            clearSpawnedUnits: false,
+            currentPower: 100);
+
+        Assert.Equal(
+            4,
+            setup.Battle.Units.Count(unit =>
+                unit.Faction == Faction.Allied && unit.IsBaseDefender));
+        Assert.Equal(
+            4,
+            setup.Battle.Units.Count(unit =>
+                unit.Faction == Faction.Pact && unit.IsBaseDefender));
     }
 
     [Fact]
@@ -769,15 +789,17 @@ public sealed class CasinoGamesTests
         Assert.True(map[10, 10].IsBurning);
     }
 
-    private static BattleTestSetup CreateBattleWithCommandCenters(bool clearSpawnedUnits = true)
+    private static BattleTestSetup CreateBattleWithCommandCenters(
+        bool clearSpawnedUnits = true,
+        int currentPower = 1)
     {
         var allied = new Country
         {
             Id = "ALLY",
             Name = "Allied",
             Faction = Faction.Allied,
-            BasePower = 1,
-            CurrentPower = 1,
+            BasePower = currentPower,
+            CurrentPower = currentPower,
             Doctrine = "Test",
             SignatureTrait = "Test"
         };
@@ -786,8 +808,8 @@ public sealed class CasinoGamesTests
             Id = "PACT",
             Name = "Pact",
             Faction = Faction.Pact,
-            BasePower = 1,
-            CurrentPower = 1,
+            BasePower = currentPower,
+            CurrentPower = currentPower,
             Doctrine = "Test",
             SignatureTrait = "Test"
         };

@@ -4,6 +4,12 @@ Notable changes for War Sim Bettor are recorded here.
 
 ## Unreleased
 
+## 0.1.7 - 2026-12-16
+
+### Balanced
+
+- Reduce base garrisons from 6% to 2% of ground forces, cap them at four units, and prefer infantry over heavier units.
+
 ## 0.1.6 - 2026-12-16
 
 ### Fixed

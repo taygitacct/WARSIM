@@ -12,6 +12,8 @@ public enum BattleStatus
 
 public sealed class BattleSimulator
 {
+    private const float BaseDefenderRatio = 0.02f;
+    private const int MaximumBaseDefenders = 4;
     private readonly Random _random;
     private readonly IReadOnlyList<Country> _allCountries;
     private readonly Dictionary<string, string> _countryTraits;
@@ -130,7 +132,19 @@ public sealed class BattleSimulator
         var groundUnits = Units
             .Where(unit => unit.Faction == faction && !IsAirUnit(unit))
             .ToArray();
-        var defenderCount = (int)MathF.Ceiling(groundUnits.Length * 0.06f);
+        if (groundUnits.Length == 0)
+        {
+            return;
+        }
+
+        var defenderCount = Math.Clamp(
+            (int)MathF.Ceiling(groundUnits.Length * BaseDefenderRatio),
+            1,
+            MaximumBaseDefenders);
+        var infantry = groundUnits
+            .Where(unit => unit.Definition.Role == UnitRole.Infantry)
+            .ToArray();
+        var defenderCandidates = infantry.Length > 0 ? infantry : groundUnits;
         var commandCenter = faction == Faction.Allied
             ? _alliedCommandCenter
             : _pactCommandCenter;
@@ -141,7 +155,7 @@ public sealed class BattleSimulator
             ? faction == Faction.Allied ? 20 : Map.Height - 20
             : commandCenter.Y + commandCenter.Height * 0.5f;
 
-        foreach (var defender in groundUnits
+        foreach (var defender in defenderCandidates
                      .OrderBy(unit => DistanceSquared(unit.X, unit.Y, baseX, baseY))
                      .Take(defenderCount))
         {
