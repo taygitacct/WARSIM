@@ -1,0 +1,23 @@
+Main language c++ or c#
+
+Procedurally generated war sim where you (the player) bet on the outcome of one side (good guys) vs the other (bad guys) with good guys being one overall faction and the bad guys being part of another. 
+
+The player gets a few actions to push the outcome in one direction or the other, generate some options for this be creative and think of historical war facts to use as these player-battle interactions
+
+Good guys and bad guys are based on real world country vs country warfare, come up with the countries and assign them to their teams. Countries should have an estimated battle power based on their overall standing, this should be assigned through historical war data
+
+The battles are all played out in real time in using a variety generated ground and air units with different types all having unique stats to the type of unit they are, come up with the different types of units available to each country (they should all be different between them with allies having limited access to some allied units) be creative with the unit design, naming and effect with each representing their home country in those regards.
+
+Each countries battle force is be based on their estimated battle power with some levels of RNG to boost or weaken that base unit power by plus or minus 25% meaning a lower power country with luck could beat a higher power country
+
+The player will place an initial bet on the outcome and make further wagers during the battle while having very little control over the outcome
+
+Come up with some systems to build on the idea of the game currency so you want to win the "prize money" 
+
+Offer side games between battles so the player can keep gambling their money on things like blackjack, roulette, wheel spins for more credits to buy more ways to interact with the battles 
+
+Think Command and Conquer Red Alert 2 style graphics for depicting the battles, the maps should change every time being procedurally generated including things like urban environments, space environments, forest environments, commercial and suburban environments - including things like roads, buildings, warehouses, home, malls, cars, as well as the military bases that would be the final targets for winning the battles - the victor must wipe the other side from the map. All elements of the map and structures placed in it must be destructible to the on going battle
+
+That is the main play loop, player bets odds are based on the estimated battle power of the countries involved, the map is procedurally generated countries units are generated and placed in their battle groups, battle begins, player gets chance to interact in some small meaningless way while the battle is ongoing 2-3 times per battle, they are offered 2-3 chances to wager more on the outcome the odds of each wager should go up or down based on if their side is currently winning or not
+
+Battle Stats are saved and the countries win loss ratios are kept, all of that will influence future betting and battles, countries will grow in power with win giving them more units and very slightly go down in power on losses which would give them less over all units available

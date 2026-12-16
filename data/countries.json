@@ -1,0 +1,13 @@
+[
+  { "id": "USA", "name": "United States", "faction": "Allied", "basePower": 920, "currentPower": 920, "wins": 0, "losses": 0, "doctrine": "Global expeditionary logistics, air superiority, and combined-arms armor.", "signatureTrait": "Shock & Awe" },
+  { "id": "UK", "name": "United Kingdom", "faction": "Allied", "basePower": 760, "currentPower": 760, "wins": 0, "losses": 0, "doctrine": "Naval/air precision, elite expeditionary infantry, and radar intelligence.", "signatureTrait": "Stiff Upper Lip" },
+  { "id": "FRANCE", "name": "France", "faction": "Allied", "basePower": 740, "currentPower": 740, "wins": 0, "losses": 0, "doctrine": "Rapid-deployment mechanized forces and mobile artillery.", "signatureTrait": "Rapid Maneuver" },
+  { "id": "GERMANY", "name": "Germany", "faction": "Allied", "basePower": 730, "currentPower": 730, "wins": 0, "losses": 0, "doctrine": "Heavy armored spearheads and disciplined anti-air defense.", "signatureTrait": "Krupp Steel" },
+  { "id": "JAPAN", "name": "Japan", "faction": "Allied", "basePower": 690, "currentPower": 690, "wins": 0, "losses": 0, "doctrine": "High-tech defense systems and disciplined defensive lines.", "signatureTrait": "Mecha-Precision" },
+  { "id": "CANADA", "name": "Canada", "faction": "Allied", "basePower": 580, "currentPower": 580, "wins": 0, "losses": 0, "doctrine": "Resilient mechanized infantry and coalition fire support.", "signatureTrait": "Peacekeeper Grit" },
+  { "id": "RUSSIA", "name": "Russia", "faction": "Pact", "basePower": 880, "currentPower": 880, "wins": 0, "losses": 0, "doctrine": "Massed heavy armor, saturation rocket artillery, and deep defense.", "signatureTrait": "Massed Barrage" },
+  { "id": "CHINA", "name": "China", "faction": "Pact", "basePower": 860, "currentPower": 860, "wins": 0, "losses": 0, "doctrine": "Vast infantry waves and modernizing mechanized armor.", "signatureTrait": "Swarm Logistics" },
+  { "id": "IRAN", "name": "Iran", "faction": "Pact", "basePower": 640, "currentPower": 640, "wins": 0, "losses": 0, "doctrine": "Asymmetric drone swarms and mobile ballistic artillery.", "signatureTrait": "Asymmetric Attrition" },
+  { "id": "NORTH_KOREA", "name": "North Korea", "faction": "Pact", "basePower": 610, "currentPower": 610, "wins": 0, "losses": 0, "doctrine": "Mass artillery barrages and entrenched bunkers.", "signatureTrait": "Artillery Doctrine" },
+  { "id": "BELARUS", "name": "Belarus", "faction": "Pact", "basePower": 520, "currentPower": 520, "wins": 0, "losses": 0, "doctrine": "Soviet-legacy mechanized armor and heavy anti-air defense.", "signatureTrait": "Iron Umbrella" }
+]

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WarSimBettor.Core/WarSimBettor.Core.csproj" />
+    <Project Path="src/WarSimBettor.Game/WarSimBettor.Game.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WarSimBettor.Core.Tests/WarSimBettor.Core.Tests.csproj" />
+  </Folder>
+</Solution>

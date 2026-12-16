@@ -1,0 +1,12 @@
+[
+  { "id": "operation_fortitude", "name": "Operation Fortitude", "historicalBasis": "WWII Ghost Army", "effect": "Spawn decoy armor to draw enemy fire.", "cost": 150, "durationSeconds": 15 },
+  { "id": "enigma_intercept", "name": "Enigma Intercept", "historicalBasis": "Bletchley Park codebreaking", "effect": "Reveal enemy paths and add allied accuracy.", "cost": 200, "durationSeconds": 15 },
+  { "id": "rasputitsa", "name": "Rasputitsa", "historicalBasis": "Eastern Front mud season", "effect": "Slow heavy ground units in a map sector.", "cost": 250, "durationSeconds": 20 },
+  { "id": "berlin_airlift", "name": "Berlin Airlift", "historicalBasis": "1948-49 Allied air supply", "effect": "Restore HP to friendly units.", "cost": 300, "durationSeconds": 10 },
+  { "id": "doolittle_morale_strike", "name": "Doolittle Morale Strike", "historicalBasis": "1942 symbolic long-range raid", "effect": "Strike enemy rear structures and boost friendly fire rate.", "cost": 400, "durationSeconds": 10 },
+  { "id": "operation_bodyguard", "name": "Operation Bodyguard", "historicalBasis": "WWII strategic deception", "effect": "Scramble enemy targeting in a sector.", "cost": 225, "durationSeconds": 12 },
+  { "id": "scorched_earth", "name": "Scorched Earth", "historicalBasis": "Defensive infrastructure denial", "effect": "Crater a road choke point.", "cost": 175, "durationSeconds": 20 },
+  { "id": "operation_mincemeat", "name": "Operation Mincemeat", "historicalBasis": "1943 planted false intelligence", "effect": "Divert an enemy battle group.", "cost": 275, "durationSeconds": 15 },
+  { "id": "window_chaff", "name": "Window / Chaff Drop", "historicalBasis": "WWII radar countermeasures", "effect": "Blind anti-air defenses in a sector.", "cost": 325, "durationSeconds": 12 },
+  { "id": "navajo_code_talkers", "name": "Navajo Code Talkers", "historicalBasis": "WWII battlefield communications", "effect": "Prevent jamming and speed target switching.", "cost": 200, "durationSeconds": 20 }
+]
