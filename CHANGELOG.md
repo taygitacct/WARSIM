@@ -4,6 +4,16 @@ Notable changes for War Sim Bettor are recorded here.
 
 ## Unreleased
 
+## 0.1.3 - 2026-12-15
+
+### Added
+
+- Add an original six-size WARSIM app icon to the Windows executable, titlebar, and taskbar.
+
+## 0.1.2 - 2026-12-15
+
+### Added
+
 - Add a confirmation-protected New Game option to reset player and country progression.
 - Show command-center health when zoomed in near a base.
 - Keep a small ground-unit garrison at each main base.
