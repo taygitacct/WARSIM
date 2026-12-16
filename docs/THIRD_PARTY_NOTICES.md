@@ -10,3 +10,5 @@ War Sim Bettor uses these NuGet packages in its Windows game build:
 | NVorbis | 0.10.4 | See the package's included `LICENSE` file, included in the release archive; [project](https://github.com/NVorbis/NVorbis) |
 
 These notices cover the resolved dependencies of the current game project. Recheck package metadata and update the notices whenever dependencies or versions change.
+
+The project's original code and content are under the MIT License in the repository's `LICENSE` file. That license does not replace or extend the terms for third-party packages.

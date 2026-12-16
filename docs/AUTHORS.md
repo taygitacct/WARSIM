@@ -5,4 +5,4 @@
 - **Soundtrack:** original procedural synthesis created for War Sim Bettor. It uses broad cinematic orchestral traits and does not recreate or transcribe existing film or concert music.
 - **Third-party software:** credited in [Third-party notices](THIRD_PARTY_NOTICES.md).
 
-No project-wide copyright license is declared here. The project owner should select and publish a project license before granting source or content reuse rights.
+The project's original source and content are released under the [MIT License](../LICENSE). Third-party dependencies retain their own licenses.

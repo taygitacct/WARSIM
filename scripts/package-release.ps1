@@ -61,7 +61,7 @@ try {
         throw "The published game executable was not found in the staging directory."
     }
 
-    foreach ($document in @("README.md", "CHANGELOG.md")) {
+    foreach ($document in @("README.md", "CHANGELOG.md", "LICENSE")) {
         Copy-Item -LiteralPath (Join-Path $repositoryRoot $document) -Destination $stageDirectory
     }
     $stagedDocs = Join-Path $stageDirectory "docs"

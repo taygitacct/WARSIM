@@ -20,5 +20,5 @@ Initial packaged Windows release.
 
 - The packaged game targets Windows x64 and includes the .NET runtime.
 - The source projects target `net11.0`, while the original design specification names .NET 8.
-- No project-wide source/content license has been assigned; the project owner should choose one before granting public reuse rights.
+- Original project source and content are licensed under MIT; third-party dependencies retain their own licenses.
 - The core test suite contains 15 passing tests.

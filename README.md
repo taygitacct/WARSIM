@@ -52,4 +52,4 @@ The soundtrack is generated from original procedural synthesis, with layered bra
 
 The game uses MonoGame DesktopGL and its runtime dependencies. See [Third-party notices](docs/THIRD_PARTY_NOTICES.md) for package versions and license references.
 
-No project-wide source or content license has been assigned in this repository. Do not assume third-party software licenses grant rights to the game's source, data, or original content.
+The project's original source and content are licensed under the MIT License; see [LICENSE](LICENSE). Third-party software remains under its respective license and is not relicensed by this project.
