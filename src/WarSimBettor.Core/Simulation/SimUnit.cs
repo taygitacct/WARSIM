@@ -18,6 +18,7 @@ public sealed class SimUnit
     public int VeterancyLevel => KillCount >= 8 ? 2 : KillCount >= 3 ? 1 : 0;
     public float Cooldown { get; set; }
     public int BattleGroup { get; init; }
+    public bool IsBaseDefender { get; set; }
     public float DistanceTravelled { get; set; }
     public bool IsDecoy { get; init; }
     public float RemainingLifetime { get; set; }

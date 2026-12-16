@@ -536,6 +536,35 @@ public sealed class CasinoGamesTests
     }
 
     [Fact]
+    public void SmallGroundGarrisonsRemainNearTheirBaseAndHoldPosition()
+    {
+        var setup = CreateBattleWithCommandCenters(clearSpawnedUnits: false);
+        var groundUnitsByFaction = setup.Battle.Units
+            .Where(unit => unit.Faction is Faction.Allied or Faction.Pact)
+            .GroupBy(unit => unit.Faction)
+            .ToDictionary(group => group.Key, group => group.ToArray());
+        var defenders = setup.Battle.Units.Where(unit => unit.IsBaseDefender).ToArray();
+
+        Assert.NotEmpty(defenders.Where(unit => unit.Faction == Faction.Allied));
+        Assert.NotEmpty(defenders.Where(unit => unit.Faction == Faction.Pact));
+        Assert.All(
+            groundUnitsByFaction,
+            factionUnits => Assert.Equal(
+                (int)MathF.Ceiling(factionUnits.Value.Length * 0.06f),
+                defenders.Count(unit => unit.Faction == factionUnits.Key)));
+
+        var initialPositions = defenders.ToDictionary(
+            unit => unit.Id,
+            unit => (unit.X, unit.Y));
+        setup.Battle.Update(0.1f);
+
+        foreach (var defender in setup.Battle.Units.Where(unit => unit.IsBaseDefender))
+        {
+            Assert.Equal(initialPositions[defender.Id], (defender.X, defender.Y));
+        }
+    }
+
+    [Fact]
     public void EliminatingAllCombatUnitsDestroysTheirBaseAndDeclaresVictory()
     {
         var setup = CreateBattleWithCommandCenters();
@@ -731,6 +760,7 @@ public sealed class CasinoGamesTests
         var armor = battle.Units.First(unit => unit.Faction == Faction.Allied);
         armor.X = 10.5f;
         armor.Y = 10.5f;
+        armor.IsBaseDefender = false;
 
         battle.Update(0.1f);
 
@@ -739,7 +769,7 @@ public sealed class CasinoGamesTests
         Assert.True(map[10, 10].IsBurning);
     }
 
-    private static BattleTestSetup CreateBattleWithCommandCenters()
+    private static BattleTestSetup CreateBattleWithCommandCenters(bool clearSpawnedUnits = true)
     {
         var allied = new Country
         {
@@ -773,7 +803,10 @@ public sealed class CasinoGamesTests
             [allied, pact],
             [alliedUnit, pactUnit],
             seed: 1);
-        battle.Units.Clear();
+        if (clearSpawnedUnits)
+        {
+            battle.Units.Clear();
+        }
 
         return new BattleTestSetup(
             battle,

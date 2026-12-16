@@ -119,6 +119,33 @@ public sealed class BattleSimulator
                     groupOffset + 6,
                     ref sideSpawnCount);
             }
+
+        }
+        AssignBaseDefenders(Faction.Allied);
+        AssignBaseDefenders(Faction.Pact);
+    }
+
+    private void AssignBaseDefenders(Faction faction)
+    {
+        var groundUnits = Units
+            .Where(unit => unit.Faction == faction && !IsAirUnit(unit))
+            .ToArray();
+        var defenderCount = (int)MathF.Ceiling(groundUnits.Length * 0.06f);
+        var commandCenter = faction == Faction.Allied
+            ? _alliedCommandCenter
+            : _pactCommandCenter;
+        var baseX = commandCenter is null
+            ? faction == Faction.Allied ? 20 : Map.Width - 20
+            : commandCenter.X + commandCenter.Width * 0.5f;
+        var baseY = commandCenter is null
+            ? faction == Faction.Allied ? 20 : Map.Height - 20
+            : commandCenter.Y + commandCenter.Height * 0.5f;
+
+        foreach (var defender in groundUnits
+                     .OrderBy(unit => DistanceSquared(unit.X, unit.Y, baseX, baseY))
+                     .Take(defenderCount))
+        {
+            defender.IsBaseDefender = true;
         }
     }
 
@@ -268,7 +295,10 @@ public sealed class BattleSimulator
                 }
             }
 
-            MoveTowardEnemyBase(unit, deltaSeconds, preserveFacing: target is not null);
+            if (!unit.IsBaseDefender)
+            {
+                MoveTowardEnemyBase(unit, deltaSeconds, preserveFacing: target is not null);
+            }
         }
 
         Units.RemoveAll(unit => unit.IsDestroyed);

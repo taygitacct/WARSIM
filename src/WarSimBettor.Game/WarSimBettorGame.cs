@@ -85,6 +85,7 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
     private string? _intelMessage;
     private bool _intelUsed;
     private bool _showKeyLayout;
+    private bool _showNewGameConfirmation;
     private string? _casinoMessage;
     private string? _arsenalMessage;
     private float _actionMessageRemaining;
@@ -726,6 +727,7 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
         if (_battle is not null)
         {
             DrawBattleAnalytics(_battle.GetAnalyticsSnapshot());
+            DrawFocusedBaseHealth();
             DrawWarRoomSidebar();
         }
 
@@ -1710,6 +1712,29 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
             return;
         }
 
+        if (_showNewGameConfirmation)
+        {
+            if (keyboard.IsKeyDown(Keys.Escape) && oldKeyboard.IsKeyUp(Keys.Escape))
+            {
+                _showNewGameConfirmation = false;
+            }
+            else if (clicked)
+            {
+                var confirmationCenterX = VirtualWidth / 2;
+                var confirmationCenterY = VirtualHeight / 2;
+                if (NewGameConfirmButton(confirmationCenterX, confirmationCenterY).Contains(mousePosition))
+                {
+                    StartNewGame();
+                }
+                else if (NewGameCancelButton(confirmationCenterX, confirmationCenterY).Contains(mousePosition))
+                {
+                    _showNewGameConfirmation = false;
+                }
+            }
+
+            return;
+        }
+
         var centerX = VirtualWidth / 2;
         var centerY = VirtualHeight / 2;
         var volumeTrack = MusicVolumeTrack(centerX, centerY);
@@ -1791,6 +1816,10 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
         {
             RevealIntel();
         }
+        else if (MenuButtonContains(mousePosition, NewGameButton(centerX, centerY)))
+        {
+            _showNewGameConfirmation = true;
+        }
         else if (MenuButtonContains(mousePosition, CasinoEntryButton(centerX, centerY)))
         {
             _screenMode = ScreenMode.Casino;
@@ -1804,6 +1833,44 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
             _screenMode = ScreenMode.Battle;
             _betMessage = "BATTLE COMMENCING - NO INITIAL WAGER";
         }
+    }
+
+    private void StartNewGame()
+    {
+        if (_player is null ||
+            _countries is null ||
+            _saveManager is null)
+        {
+            throw new InvalidOperationException("The game profile is not ready to reset.");
+        }
+
+        _player = new PlayerProfile
+        {
+            UnlockedInterventions = ["operation_fortitude", "enigma_intercept", "rasputitsa"]
+        };
+        foreach (var country in _countries)
+        {
+            country.CurrentPower = country.BasePower;
+            country.Wins = 0;
+            country.Losses = 0;
+        }
+
+        _matchHistory.Clear();
+        _bettingEngine = new BettingEngine(_player);
+        _interventionSystem = new InterventionSystem(_player);
+        _blackjack = new BlackjackGame(_player);
+        _roulette = new RouletteGame(_player);
+        _prizeWheel = new PrizeWheelGame(_player);
+        _selectedSide = BetSide.Allied;
+        _selectedStake = 100;
+        _intelUsed = false;
+        _intelMessage = null;
+        _showNewGameConfirmation = false;
+        _showKeyLayout = false;
+
+        SaveCurrentState();
+        BeginNextBattle();
+        _betMessage = "NEW GAME STARTED - 2500 CREDITS";
     }
 
     private void PlaceInitialBetAndStart()
@@ -1938,6 +2005,7 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
             new Color(198, 206, 211));
         DrawCenteredText($"CREDITS {_player.Credits}", centerX, panel.Y + 282, 4, new Color(240, 198, 102));
         DrawMenuButton(CasinoEntryButton(centerX, centerY), "OFFICERS MESS", new Color(79, 75, 58));
+        DrawMenuButton(NewGameButton(centerX, centerY), "NEW GAME", new Color(88, 65, 48));
         DrawMenuButton(
             ScoutingIntelButton(centerX, centerY),
             "SCOUT 150",
@@ -2013,12 +2081,38 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
         {
             DrawKeyLayoutPopup(centerX, centerY);
         }
+        else if (_showNewGameConfirmation)
+        {
+            DrawNewGameConfirmationPopup(centerX, centerY);
+        }
 
         _spriteBatch.End();
     }
 
+    private void DrawNewGameConfirmationPopup(int centerX, int centerY)
+    {
+        var panel = new Rectangle(centerX - 390, centerY - 180, 780, 360);
+        _spriteBatch!.Draw(_pixel!, new Rectangle(0, 0, VirtualWidth, VirtualHeight), new Color(0, 0, 0, 205));
+        _spriteBatch.Draw(_pixel, panel, new Color(27, 34, 41));
+        DrawBorder(panel, new Color(157, 125, 62), 4);
+        DrawCenteredText("START A NEW GAME?", centerX, panel.Y + 42, 5, new Color(240, 198, 102));
+        DrawCenteredText("RESET CREDITS TO 2500 AND CLEAR DEBT, RECORDS, UPGRADES", centerX, panel.Y + 112, 2, Color.White);
+        DrawCenteredText("COUNTRY PROGRESS AND MATCH HISTORY WILL ALSO RESET", centerX, panel.Y + 148, 2, new Color(198, 206, 211));
+        DrawMenuButton(NewGameConfirmButton(centerX, centerY), "RESET AND START", new Color(92, 75, 48));
+        DrawMenuButton(NewGameCancelButton(centerX, centerY), "CANCEL", new Color(57, 67, 74));
+    }
+
     private static Rectangle KeyLayoutButton(int centerX, int centerY) =>
         new(centerX + 220, centerY + 124, 210, 64);
+
+    private static Rectangle NewGameButton(int centerX, int centerY) =>
+        new(centerX - 120, centerY - 160, 240, 52);
+
+    private static Rectangle NewGameConfirmButton(int centerX, int centerY) =>
+        new(centerX - 350, centerY + 70, 300, 70);
+
+    private static Rectangle NewGameCancelButton(int centerX, int centerY) =>
+        new(centerX + 50, centerY + 70, 300, 70);
 
     private static Rectangle MusicVolumeTrack(int centerX, int centerY) =>
         new(centerX - 245, centerY + 199, 430, 18);
@@ -2229,6 +2323,92 @@ public sealed class WarSimBettorGame : Microsoft.Xna.Framework.Game
                 panel.Y + 158 + i * 15,
                 2,
                 new Color(163, 183, 188));
+        }
+        _spriteBatch.End();
+    }
+
+    private void DrawFocusedBaseHealth()
+    {
+        if (_spriteBatch is null || _pixel is null || _battle is null || _camera is null ||
+            _camera.Zoom < 0.3f)
+        {
+            return;
+        }
+
+        var focusedBase = _battle.Map.Structures
+            .Where(structure => structure.IsCommandCenter)
+            .Select(structure => new
+            {
+                Structure = structure,
+                CenterX = (structure.X + structure.Width * 0.5f) * TileSize,
+                CenterY = (structure.Y + structure.Height * 0.5f) * TileSize
+            })
+            .Select(candidate => new
+            {
+                candidate.Structure,
+                candidate.CenterX,
+                candidate.CenterY,
+                DistanceSquared = Vector2.DistanceSquared(
+                    _camera.Position,
+                    new Vector2(candidate.CenterX, candidate.CenterY))
+            })
+            .OrderBy(candidate => candidate.DistanceSquared)
+            .FirstOrDefault();
+
+        const float focusRadius = TileSize * 28;
+        if (focusedBase is null || focusedBase.DistanceSquared > focusRadius * focusRadius)
+        {
+            return;
+        }
+
+        var structure = focusedBase.Structure;
+        var panel = new Rectangle(12, 282, 460, 92);
+        var factionColor = structure.Faction == Faction.Allied
+            ? new Color(132, 184, 231)
+            : new Color(169, 82, 91);
+        var healthRatio = structure.MaxHitPoints <= 0
+            ? 0
+            : Math.Clamp(structure.HitPoints / (float)structure.MaxHitPoints, 0, 1);
+        var bar = new Rectangle(panel.X + 12, panel.Y + 62, panel.Width - 24, 16);
+
+        _spriteBatch.Begin(
+            SpriteSortMode.Deferred,
+            BlendState.AlphaBlend,
+            SamplerState.PointClamp,
+            DepthStencilState.None,
+            RasterizerState.CullNone);
+        _spriteBatch.Draw(_pixel, panel, new Color(16, 20, 23, 240));
+        DrawBorder(panel, factionColor, 2);
+        BitmapFont.Draw(
+            _spriteBatch,
+            _pixel,
+            $"{structure.Faction?.ToString().ToUpperInvariant()} COMMAND CENTER",
+            panel.X + 12,
+            panel.Y + 10,
+            2,
+            factionColor);
+        BitmapFont.Draw(
+            _spriteBatch,
+            _pixel,
+            structure.IsDestroyed
+                ? "DESTROYED"
+                : $"HEALTH {structure.HitPoints:N0} / {structure.MaxHitPoints:N0}",
+            panel.X + 12,
+            panel.Y + 34,
+            2,
+            structure.IsDestroyed ? new Color(214, 96, 82) : Color.White);
+        _spriteBatch.Draw(_pixel, bar, new Color(35, 40, 42));
+        if (healthRatio > 0)
+        {
+            var healthColor = healthRatio > 0.5f
+                ? new Color(112, 190, 110)
+                : healthRatio > 0.25f
+                    ? new Color(226, 172, 65)
+                    : new Color(216, 77, 65);
+            _spriteBatch.Draw(
+                _pixel,
+                new Rectangle(bar.X, bar.Y, (int)(bar.Width * healthRatio), bar.Height),
+                healthColor);
         }
         _spriteBatch.End();
     }

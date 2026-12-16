@@ -6,6 +6,8 @@ War Sim Bettor is a Windows game about analyzing fictionalized country matchups,
 
 Units advance toward the opposing command center while fighting nearby threats. Destroying a command center ends the battle immediately. A faction is also defeated if it loses all combat units; its command center is destroyed and the surviving faction wins. Victory updates the country record and settles any wagers.
 
+Each base keeps a small garrison of ground defenders. Zoom in and center the camera near a command center to see its current health readout. The pre-battle **New Game** option resets credits, debt, country records, unlocks, and match history after confirmation.
+
 ## Play
 
 The packaged Windows x64 release is self-contained. Extract the release ZIP and run `WarSimBettor.Game.exe`. No separate .NET installation is needed for that package.

@@ -4,6 +4,10 @@ Notable changes for War Sim Bettor are recorded here.
 
 ## Unreleased
 
+- Add a confirmation-protected New Game option to reset player and country progression.
+- Show command-center health when zoomed in near a base.
+- Keep a small ground-unit garrison at each main base.
+
 ## 0.1.1 - 2026-12-15
 
 ### Fixed
